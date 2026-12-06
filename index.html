@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>OpeningLab — Personal Chess Opening Trainer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background-color: #090d16;
+      color: #f1f5f9;
+      overscroll-behavior-y: none;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    .board-shadow {
+      box-shadow: 0 12px 32px -6px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(148, 163, 184, 0.14);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between select-none">
+
+  <!-- Main App Shell -->
+  <div class="w-full max-w-md flex flex-col min-h-screen bg-slate-950 border-x border-slate-800/80 relative">
+
+    <!-- Top Header -->
+    <header class="px-3.5 py-2.5 bg-slate-900/90 backdrop-blur border-b border-slate-800 flex items-center justify-between gap-2 sticky top-0 z-30">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 shrink-0 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-sm">
+          ♞
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-bold tracking-tight text-slate-100 leading-none">OpeningLab</h1>
+          <p id="headerSubtitle" class="text-[10px] text-slate-400 mt-0.5 truncate">Learn &amp; Drill Your Lines</p>
+        </div>
+      </div>
+
+      <!-- Persistent Profile Pill & Board Flip -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnOpenProfile" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/95 hover:bg-slate-800 border border-slate-700/80 text-xs transition active:scale-95">
+          <span id="profileDot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span id="profilePillLabel" class="font-medium text-slate-200 max-w-[130px] truncate">Set Username</span>
+          <span class="text-[10px] text-slate-400">✎</span>
+        </button>
+        <button id="btnFlipBoard" title="Flip Board" class="p-1.5 rounded-lg bg-slate-800/90 border border-slate-700/70 text-slate-300 hover:text-emerald-400 active:scale-95 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Personal Profile Modal -->
+    <div id="profileModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-slate-900 border border-slate-700/90 rounded-2xl p-4 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-100">Personal Chess Profile</h2>
+          <button id="btnCloseProfile" class="text-slate-400 hover:text-slate-200 text-sm px-1.5 py-0.5">✕</button>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Save your handle once. Your Gap Finder will automatically sync your games without re-typing it.
+        </p>
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Platform</label>
+            <select id="modalPlatform" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+              <option value="chesscom">Chess.com</option>
+              <option value="lichess">Lichess</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Username</label>
+            <input id="modalUsername" type="text" placeholder="Enter your handle..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btnCancelProfile" class="flex-1 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+            Cancel
+          </button>
+          <button id="btnSaveProfile" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 text-xs font-bold transition">
+            Save Profile
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl text-xs font-medium shadow-xl border backdrop-blur-md transition-all max-w-[90vw] text-center"></div>
+
+    <!-- Main Scrollable Workspace -->
+    <main class="flex-1 flex flex-col px-3 pt-2.5 pb-20 gap-2.5 overflow-y-auto">
+
+      <!-- Responsive Chessboard Container -->
+      <div class="w-full flex flex-col items-center">
+        <div id="boardWrapper" class="relative w-full aspect-square max-w-[400px] rounded-xl overflow-hidden board-shadow bg-slate-900">
+          <!-- 8x8 Squares Grid -->
+          <div id="chessboardGrid" class="grid grid-cols-8 grid-rows-8 w-full h-full"></div>
+          <!-- SVG Overlay Layer for Arrows -->
+          <svg id="arrowOverlay" viewBox="0 0 800 800" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+          <!-- Flash Feedback Overlay -->
+          <div id="boardFlash" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-200 z-10"></div>
+        </div>
+
+        <!-- Compact Move Strip / Breadcrumb under board -->
+        <div class="w-full max-w-[400px] mt-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex items-center justify-between gap-2">
+          <div id="moveHistoryStrip" class="flex-1 overflow-x-auto whitespace-nowrap text-xs font-mono text-slate-300 py-0.5">
+            Starting Position
+          </div>
+          <span id="fenBadge" class="text-[10px] font-mono text-slate-500 shrink-0">PLY 0</span>
+        </div>
+      </div>
+
+      <!-- TAB 1: LEARN MODE -->
+      <section id="panel-learn" class="space-y-2.5">
+        <!-- Grouped Opening Line Selector -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="learnLineSelect" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Select Opening Line</label>
+            <span id="learnLineProgress" class="text-xs font-mono text-emerald-400">Move 0 / 0</span>
+          </div>
+          <select id="learnLineSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-emerald-500"></select>
+
+          <!-- Step Navigation Buttons -->
+          <div class="grid grid-cols-4 gap-1.5 pt-0.5">
+            <button id="btnLearnStart" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold flex items-center justify-center transition" title="Start of Line">
+              |&lt;
+            </button>
+            <button id="btnLearnPrev" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold flex items-center justify-center transition" title="Previous Move">
+              &lt; Prev
+            </button>
+            <button id="btnLearnNext" class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-slate-950 text-xs font-bold flex items-center justify-center transition" title="Next Move">
+              Next &gt;
+            </button>
+            <button id="btnLearnEnd" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-semibold flex items-center justify-center transition" title="End of Line">
+              &gt;|
+            </button>
+          </div>
+        </div>
+
+        <!-- Coach Note & Line Action Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Coaching Note
+            </span>
+            <span id="learnTurnPrompt" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300"></span>
+          </div>
+          <p id="learnNoteText" class="text-xs leading-relaxed text-slate-200 bg-slate-950/70 p-2.5 rounded-lg border border-slate-800/80">
+            Select a line above and step through or play the highlighted arrow on the board.
+          </p>
+          <div class="flex items-center justify-between pt-0.5">
+            <span id="learnLineColorBadge" class="text-[11px] text-slate-400"></span>
+            <button id="btnQuizThisLine" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 active:scale-95 text-xs font-semibold transition">
+              Drill This Line →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: QUIZ MODE (RANDOM, DUE & CHOSEN LINE) -->
+      <section id="panel-quiz" class="hidden space-y-2.5">
+        <!-- Quick Quiz Mode Pills -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-900/90 p-1.5 rounded-xl border border-slate-800">
+          <button id="pillQuizRandom" class="py-2 px-1.5 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950 shadow-sm">
+            🎲 Random Line
+          </button>
+          <button id="pillQuizDue" class="py-2 px-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+            ⏰ Due Queue
+          </button>
+          <button id="pillQuizChosen" class="py-2 px-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white">
+            📋 Chosen Line
+          </button>
+        </div>
+
+        <!-- Quiz Line / Mode Dropdown -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+          <label for="quizModeSelect" class="block text-[10px] uppercase tracking-wider text-slate-400">Quiz Target</label>
+          <select id="quizModeSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-emerald-500"></select>
+        </div>
+
+        <!-- SM-2 Stats Bar -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 text-center">
+            <div id="statDueCount" class="text-sm font-bold text-amber-400 font-mono">0</div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Due Moves</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 text-center">
+            <div id="statStreak" class="text-sm font-bold text-emerald-400 font-mono">0</div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Streak</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 text-center">
+            <div id="statMastery" class="text-sm font-bold text-sky-400 font-mono">0%</div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Mastery</div>
+          </div>
+        </div>
+
+        <!-- Active Quiz Prompt Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="quizColorBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 uppercase">White</span>
+                <span id="quizLineTitle" class="text-xs font-bold text-slate-100 truncate">Ready to Drill</span>
+              </div>
+              <span id="quizStatusText" class="text-xs text-slate-400 block mt-1">Find your prepared repertoire move!</span>
+            </div>
+            <span id="quizMistakesBadge" class="shrink-0 text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300">
+              Mistakes: 0
+            </span>
+          </div>
+
+          <!-- Feedback Note after answering -->
+          <div id="quizFeedbackBox" class="hidden text-xs p-2.5 rounded-lg border"></div>
+
+          <!-- Quiz Controls -->
+          <div class="grid grid-cols-3 gap-2 pt-0.5">
+            <button id="btnQuizHint" class="py-2.5 px-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 hover:bg-amber-500/25 active:scale-95 text-xs font-semibold transition">
+              💡 Hint
+            </button>
+            <button id="btnQuizRetry" class="py-2.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 active:scale-95 text-xs font-semibold transition">
+              ↻ Retry Line
+            </button>
+            <button id="btnQuizNextLine" class="py-2.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 active:scale-95 text-xs font-bold transition">
+              Next Random 🎲
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: BUILD & EDIT (NAMED CUSTOM LINES + PGN) -->
+      <section id="panel-build" class="hidden space-y-2.5">
+        <!-- Interactive Line Recorder Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-100">Record Custom Line</span>
+            <div class="flex gap-1.5">
+              <button id="btnBuildUndo" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium active:scale-95">
+                Undo
+              </button>
+              <button id="btnBuildReset" class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 font-medium active:scale-95">
+                Clear Board
+              </button>
+            </div>
+          </div>
+
+          <!-- Line Name & Color -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2">
+              <label for="buildLineName" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Line Name</label>
+              <input id="buildLineName" type="text" placeholder="e.g. Scotch Game vs ...Bc5" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label for="buildLineColor" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Play As</label>
+              <select id="buildLineColor" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                <option value="w">White</option>
+                <option value="b">Black</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Current Recorded Moves & Optional Note on Last Move -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] uppercase tracking-wider text-slate-400">Recorded Sequence</span>
+              <span id="buildStepCount" class="text-[10px] font-mono text-emerald-400">0 moves</span>
+            </div>
+            <div id="buildRecordedSequence" class="text-xs font-mono text-slate-200 leading-relaxed min-h-[20px]">
+              Play moves on the chessboard above to record...
+            </div>
+
+            <div class="pt-1 border-t border-slate-800/80">
+              <label for="buildStepNoteInput" class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+                Coaching Note for <span id="buildNoteMoveLabel" class="text-emerald-400 font-mono">Latest Move</span>
+              </label>
+              <input id="buildStepNoteInput" type="text" placeholder="Optional idea or reminder for this move..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <button id="btnSaveCustomLine" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-slate-950 font-bold text-xs transition shadow-md">
+            + Save Line to Repertoire
+          </button>
+        </div>
+
+        <!-- Saved Lines Manager -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-100">Saved Repertoire Lines</span>
+            <span id="buildTotalLinesBadge" class="text-[10px] font-mono text-slate-400">0 lines</span>
+          </div>
+          <div id="buildSavedLinesList" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+        </div>
+
+        <!-- Collapsible PGN Import / Export & Starter Reset -->
+        <details class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 group">
+          <summary class="text-xs font-bold text-slate-200 cursor-pointer flex items-center justify-between list-none">
+            <span>Import OpeningTree / PGN &amp; Backup</span>
+            <span class="text-slate-400 group-open:rotate-180 transition-transform">▼</span>
+          </summary>
+          <div class="mt-3 space-y-2.5 pt-2.5 border-t border-slate-800">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Paste raw PGN (such as an <strong>OpeningTree export</strong>) to add named lines into your repertoire.
+            </p>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <input id="pgnCustomName" type="text" placeholder="Line Name Prefix (e.g. OpeningTree Line)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <select id="pgnTargetColor" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500">
+                  <option value="w">White</option>
+                  <option value="b">Black</option>
+                </select>
+              </div>
+            </div>
+            <textarea id="pgnImportInput" rows="4" placeholder='[Event "OpeningTree Export"]&#10;1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *' class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-500"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnImportPgn" class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold text-xs transition">
+                Import PGN Lines
+              </button>
+              <button id="btnExportJson" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs transition">
+                Copy JSON Backup
+              </button>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <button id="btnResetStarter" class="text-[11px] text-amber-400 hover:text-amber-300 underline">
+                Restore Starter Lines
+              </button>
+              <button id="btnClearAllData" class="text-[11px] text-rose-400 hover:text-rose-300 underline">
+                Clear All Lines
+              </button>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <!-- TAB 4: MY GAMES (PERSISTENT SINGLE-TAP GAP FINDER) -->
+      <section id="panel-games" class="hidden space-y-2.5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-bold text-slate-100">Real-World Gap Finder</h2>
+              <p id="gamesProfileSummary" class="text-[11px] text-slate-400 mt-0.5">
+                Set your username in the top header to sync your games.
+              </p>
+            </div>
+            <button id="btnEditProfileFromGames" class="shrink-0 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200">
+              Change Handle
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span id="gamesLastSyncText" class="text-[10px] text-slate-500">Not synced yet</span>
+            <button id="btnSyncGames" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-slate-950 font-bold text-xs transition flex items-center gap-1.5 shadow-sm">
+              <span id="syncSpinner" class="hidden animate-spin">⟳</span>
+              <span>Sync My Games</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Unprepared Positions Results List -->
+        <div id="gapsContainer" class="space-y-2">
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-4 text-center text-xs text-slate-400">
+            Tap <strong>Sync My Games</strong> to find the most frequent opponent moves missing from your repertoire.
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom 4-Tab Navigation Bar -->
+    <nav class="fixed bottom-0 w-full max-w-md bg-slate-900/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-4 py-1.5 px-1 z-30">
+      <button data-tab="learn" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-emerald-400 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        <span class="text-[10px] font-semibold">Learn</span>
+      </button>
+
+      <button data-tab="quiz" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200 transition relative">
+        <span id="navDueDot" class="hidden absolute top-1 right-6 w-2 h-2 rounded-full bg-amber-400"></span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Quiz</span>
+      </button>
+
+      <button data-tab="build" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+        <span class="text-[10px] font-semibold">Build</span>
+      </button>
+
+      <button data-tab="games" class="nav-btn flex flex-col items-center justify-center py-1 rounded-lg text-slate-400 hover:text-slate-200 transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span class="text-[10px] font-semibold">My Games</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Application Module Script -->
+  <script type="module">
+    import { Chess } from 'https://esm.sh/chess.js@1.4.0';
+
+    // =========================================================================
+    // 1. STAUNTON CHESS PIECE SVGS & FORMATTING HELPERS
+    // =========================================================================
+    const PIECE_SVGS = {
+      wP: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+      wN: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1" fill="#0f172a"/></g></svg>`,
+      wB: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none"/></g></svg>`,
+      wR: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23" fill="none"/></g></svg>`,
+      wQ: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none"/></g></svg>`,
+      wK: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#fff" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" fill="none"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" fill="none"/></g></svg>`,
+      bP: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+      bN: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/><path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.958,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.997,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.506 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.008 21,7 C 22,7 22,10 22,10"/><circle cx="14.5" cy="15.5" r="1" fill="#e2e8f0" stroke="#e2e8f0"/><path d="M16 36h18" stroke="#94a3b8" stroke-width="1.2"/></g></svg>`,
+      bB: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5" fill="none" stroke="#cbd5e1" stroke-width="1.4"/></g></svg>`,
+      bR: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12.5 32l1.5-2.5h17l1.5 2.5h-20zM12 36v-4h21v4H12z"/><path d="M14 29.5v-13h17v13H14z"/><path d="M14 16.5L11 14h23l-3 2.5H14zM11 14V9h4v2h5V9h5v2h5V9h4v5H11z"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17M11 14h23" fill="none" stroke="#cbd5e1" stroke-width="1.2"/></g></svg>`,
+      bQ: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.2"/><circle cx="14" cy="9" r="2.2"/><circle cx="22.5" cy="8" r="2.2"/><circle cx="31" cy="9" r="2.2"/><circle cx="39" cy="12" r="2.2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="#cbd5e1" stroke-width="1.3"/></g></svg>`,
+      bK: `<svg viewBox="0 0 45 45" class="w-[82%] h-[82%] drop-shadow"><g fill="#1e293b" stroke="#020617" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5" fill="none"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0" fill="none" stroke="#cbd5e1" stroke-width="1.3"/></g></svg>`,
+    };
+
+    /**
+     * Formats an array of SAN moves into numbered chess notation (e.g., "1.e4 e5 2.Nf3").
+     */
+    function formatMovesPreview(moves, maxPlies = 12) {
+      if (!Array.isArray(moves) || moves.length === 0) return '';
+      const slice = moves.slice(0, maxPlies);
+      const formatted = [];
+      for (let i = 0; i < slice.length; i++) {
+        if (i % 2 === 0) {
+          formatted.push(`${Math.floor(i / 2) + 1}.${slice[i]}`);
+        } else {
+          formatted.push(slice[i]);
+        }
+      }
+      return moves.length > maxPlies ? `${formatted.join(' ')} ...` : formatted.join(' ');
+    }
+
+    // =========================================================================
+    // 2. STORAGE KEYS, PERSISTENT PROFILE & STARTER REPERTOIRE LINES
+    // =========================================================================
+    const STORAGE_KEY = 'openinglab_lines_v2';
+    const PROFILE_KEY = 'openinglab_profile_v1';
+    const GAPS_CACHE_KEY = 'openinglab_gaps_cache_v1';
+
+    /**
+     * Normalizes a FEN string to (piece placement + active turn + castling rights)
+     * so positions match across transpositions.
+     */
+    function normalizeFen(fen) {
+      const parts = fen.split(' ');
+      return `${parts[0]} ${parts[1]} ${parts[2]}`;
+    }
+
+    /**
+     * Generates the 6 rich starter opening lines requested for White & Black.
+     */
+    function buildStarterLines() {
+      const now = Date.now();
+      const rawStarters = [
+        {
+          id: 'starter-w-italian-giuoco',
+          name: 'Italian Game: Giuoco Piano',
+          color: 'w',
+          moves: [
+            { san: 'e4', note: 'Claim the center immediately and open lines for your queen and light-squared bishop.' },
+            { san: 'e5', note: '' },
+            { san: 'Nf3', note: 'Develop the kingside knight toward the center and attack Black’s unprotected e5 pawn.' },
+            { san: 'Nc6', note: '' },
+            { san: 'Bc4', note: 'Target f7—Black’s weakest square—and prepare quick kingside castling.' },
+            { san: 'Bc5', note: '' },
+            { san: 'c3', note: 'Prepare a strong d2-d4 pawn center while giving your bishop a retreat square on c2.' },
+            { san: 'Nf6', note: '' },
+            { san: 'd4', note: 'Strike in the center immediately while Black’s king is still uncastled.' },
+            { san: 'exd4', note: '' },
+            { san: 'cxd4', note: 'Recapture with the c-pawn to establish a classical two-pawn center on d4 and e4.' },
+            { san: 'Bb4+', note: '' },
+            { san: 'Bd2', note: 'Block the check comfortably with Bd2, keeping your central pawns intact.' },
+          ],
+        },
+        {
+          id: 'starter-w-italian-twoknights',
+          name: 'Italian Game: Two Knights Defense',
+          color: 'w',
+          moves: [
+            { san: 'e4', note: 'Stake an immediate claim in the center.' },
+            { san: 'e5', note: '' },
+            { san: 'Nf3', note: 'Develop with tempo against the e5 pawn.' },
+            { san: 'Nc6', note: '' },
+            { san: 'Bc4', note: 'Aim the bishop at f7.' },
+            { san: 'Nf6', note: '' },
+            { san: 'Ng5', note: 'Against 3...Nf6, 4.Ng5 immediately pressures f7 alongside the c4-bishop.' },
+            { san: 'd5', note: '' },
+            { san: 'exd5', note: 'Capture on d5; Black must spend time recovering the pawn.' },
+            { san: 'Na5', note: '' },
+            { san: 'Bb5+', note: 'Insert an intermediate check to disrupt Black’s coordination before retreating.' },
+            { san: 'c6', note: '' },
+            { san: 'dxc6', note: 'Accept the pawn; Black’s queenside pawn structure becomes fractured.' },
+            { san: 'bxc6', note: '' },
+            { san: 'Be2', note: 'Retreat safely to e2, keeping an extra pawn while staying solid.' },
+          ],
+        },
+        {
+          id: 'starter-w-qgd-exchange',
+          name: "Queen's Gambit Declined: Exchange",
+          color: 'w',
+          moves: [
+            { san: 'd4', note: 'Control e5 and c5 while opening a diagonal for your dark-squared bishop.' },
+            { san: 'd5', note: '' },
+            { san: 'c4', note: 'Offer the Queen’s Gambit to undermine Black’s d5 central foothold.' },
+            { san: 'e6', note: '' },
+            { san: 'Nc3', note: 'Add pressure against d5 and prepare e2-e4.' },
+            { san: 'Nf6', note: '' },
+            { san: 'cxd5', note: 'Clarify the center early with the Carlsbad Exchange structure.' },
+            { san: 'exd5', note: '' },
+            { san: 'Bg5', note: 'Pin the f6-knight to the queen, increasing pressure on d5.' },
+            { san: 'Be7', note: '' },
+            { san: 'e3', note: 'Solidify d4 and open the diagonal for your light-squared bishop.' },
+            { san: 'O-O', note: '' },
+            { san: 'Bd3', note: 'Aim actively at h7 and prepare Nge2 + O-O with a minority attack plan.' },
+          ],
+        },
+        {
+          id: 'starter-b-carokann-classical',
+          name: 'Caro-Kann: Classical Variation',
+          color: 'b',
+          moves: [
+            { san: 'e4', note: '' },
+            { san: 'c6', note: 'Support a solid ...d5 central thrust without blocking in your light-squared bishop.' },
+            { san: 'd4', note: '' },
+            { san: 'd5', note: 'Challenge White’s e4 pawn directly in the center.' },
+            { san: 'Nc3', note: '' },
+            { san: 'dxe4', note: 'Capture on e4 so your light-squared bishop can develop outside the pawn chain.' },
+            { san: 'Nxe4', note: '' },
+            { san: 'Bf5', note: 'Develop the bishop actively to f5 before closing the position with ...e6.' },
+            { san: 'Ng3', note: '' },
+            { san: 'Bg6', note: 'Tuck the bishop onto g6 where it controls the key h7-b1 diagonal.' },
+            { san: 'h4', note: '' },
+            { san: 'h6', note: 'Create an escape square on h7 so White’s h4-h5 push cannot trap your bishop.' },
+            { san: 'Nf3', note: '' },
+            { san: 'Nd7', note: 'Develop the knight to d7 to control e5 and prevent White from planting a knight there.' },
+          ],
+        },
+        {
+          id: 'starter-b-carokann-advance',
+          name: 'Caro-Kann: Advance Variation',
+          color: 'b',
+          moves: [
+            { san: 'e4', note: '' },
+            { san: 'c6', note: 'Prepare ...d5 with solid pawn support.' },
+            { san: 'd4', note: '' },
+            { san: 'd5', note: 'Strike at the center with 2...d5.' },
+            { san: 'e5', note: '' },
+            { san: 'Bf5', note: 'Immediately bring the light-squared bishop outside the pawn chain before playing ...e6.' },
+            { san: 'Nf3', note: '' },
+            { san: 'e6', note: 'Solidify d5 and open the diagonal for your dark-squared bishop.' },
+            { san: 'Be2', note: '' },
+            { san: 'c5', note: 'Strike at the base of White’s pawn chain—the thematic break in the Advance Caro-Kann!' },
+          ],
+        },
+        {
+          id: 'starter-b-sicilian-najdorf',
+          name: 'Sicilian Najdorf: English Attack Setup',
+          color: 'b',
+          moves: [
+            { san: 'e4', note: '' },
+            { san: 'c5', note: 'Fight for the d4 square asymmetrically from move one.' },
+            { san: 'Nf3', note: '' },
+            { san: 'd6', note: 'Control e5 and prepare ...Nf6 without allowing e4-e5.' },
+            { san: 'd4', note: '' },
+            { san: 'cxd4', note: 'Trade a wing pawn for White’s central d-pawn.' },
+            { san: 'Nxd4', note: '' },
+            { san: 'Nf6', note: 'Develop with tempo by attacking White’s unprotected e4 pawn.' },
+            { san: 'Nc3', note: '' },
+            { san: 'a6', note: 'The Najdorf! Control b5 against knights/bishops and prepare queenside expansion with ...b5.' },
+            { san: 'Be3', note: '' },
+            { san: 'e5', note: 'Gain central space immediately and drive White’s strong d4-knight away.' },
+            { san: 'Nb3', note: '' },
+            { san: 'Be6', note: 'Develop harmoniously and contest the d5 square.' },
+          ],
+        },
+      ];
+
+      return rawStarters.map((line) => ({
+        id: line.id,
+        name: line.name,
+        color: line.color,
+        steps: line.moves.map((m) => ({
+          san: m.san,
+          note: m.note || '',
+          due: now,
+          interval: 0,
+          ease: 2.5,
+          reps: 0,
+        })),
+      }));
+    }
+
+    function loadRepertoireLines() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to read lines from localStorage:', err);
+      }
+      const starter = buildStarterLines();
+      saveRepertoireLines(starter);
+      return starter;
+    }
+
+    function saveRepertoireLines(linesToSave = repertoireLines) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(linesToSave));
+      } catch (err) {
+        console.error('Failed to save lines to localStorage:', err);
+      }
+    }
+
+    function loadUserProfile() {
+      try {
+        const raw = localStorage.getItem(PROFILE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.username === 'string') {
+            return {
+              platform: parsed.platform === 'lichess' ? 'lichess' : 'chesscom',
+              username: parsed.username,
+            };
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load profile:', err);
+      }
+      return { platform: 'chesscom', username: '' };
+    }
+
+    function saveUserProfile(profile) {
+      try {
+        localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      } catch (err) {
+        console.error('Failed to save profile:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    let repertoireLines = loadRepertoireLines();
+    let userProfile = loadUserProfile();
+    let activeTab = 'learn'; // 'learn' | 'quiz' | 'build' | 'games'
+    let boardFlipped = false;
+
+    // Board & Interaction State
+    const game = new Chess();
+    let selectedSquare = null;
+    let legalTargets = [];
+    let lastMoveSquares = null;
+    let hintSquare = null;
+    let activeArrows = [];
+
+    // Learn Mode State
+    let learnLineId = repertoireLines[0]?.id || '';
+    let learnPly = 0;
+
+    // Quiz Mode State
+    let quizMode = 'random'; // 'random' | 'due' | 'chosen'
+    let quizChosenLineId = repertoireLines[0]?.id || '';
+    let lastRandomLineId = null;
+    let quizStreak = 0;
+    let quizState = {
+      line: null,
+      currentPly: 0,
+      mistakes: 0,
+      awaitingUser: false,
+      completed: false,
+      autoMoveTimer: null,
+    };
+
+    // Custom Line Builder State
+    let buildRecordedSteps = []; // array of { san, note }
+
+    // =========================================================================
+    // 4. PROFILE PILL & MODAL MANAGEMENT
+    // =========================================================================
+    function updateProfileUI() {
+      const pillLabel = document.getElementById('profilePillLabel');
+      const dot = document.getElementById('profileDot');
+      const gamesSummary = document.getElementById('gamesProfileSummary');
+
+      if (userProfile.username.trim()) {
+        const platformName = userProfile.platform === 'lichess' ? 'Lichess' : 'Chess.com';
+        pillLabel.textContent = `@${userProfile.username} · ${platformName}`;
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        gamesSummary.innerHTML = `Connected as <strong class="text-emerald-400">@${userProfile.username}</strong> (${platformName})`;
+      } else {
+        pillLabel.textContent = 'Set Username';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+        gamesSummary.textContent = 'Set your username once in the header to sync your games automatically.';
+      }
+    }
+
+    function openProfileModal() {
+      document.getElementById('modalPlatform').value = userProfile.platform;
+      document.getElementById('modalUsername').value = userProfile.username;
+      document.getElementById('profileModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('modalUsername').focus(), 50);
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.add('hidden');
+    }
+
+    function handleSaveProfile() {
+      const platform = document.getElementById('modalPlatform').value;
+      const username = document.getElementById('modalUsername').value.trim();
+      userProfile = { platform, username };
+      saveUserProfile(userProfile);
+      updateProfileUI();
+      closeProfileModal();
+      showToast(
+        username ? `Saved @${username} (${platform === 'lichess' ? 'Lichess' : 'Chess.com'})` : 'Profile cleared',
+        'emerald'
+      );
+    }
+
+    // =========================================================================
+    // 5. CHESSBOARD RENDERER & SVG ARROWS
+    // =========================================================================
+    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+    function renderBoard() {
+      const grid = document.getElementById('chessboardGrid');
+      grid.innerHTML = '';
+
+      const displayRanks = boardFlipped ? [...RANKS].reverse() : RANKS;
+      const displayFiles = boardFlipped ? [...FILES].reverse() : FILES;
+
+      displayRanks.forEach((rank, rIdx) => {
+        displayFiles.forEach((file, fIdx) => {
+          const square = `${file}${rank}`;
+          const fileIndex = FILES.indexOf(file);
+          const rankIndex = RANKS.indexOf(rank);
+          const isLight = (fileIndex + rankIndex) % 2 === 0;
+
+          const sqDiv = document.createElement('div');
+          sqDiv.dataset.square = square;
+
+          // Slate & Emerald-tinted board palette
+          let bgClass = isLight ? 'bg-[#cbd5e1]' : 'bg-[#475569]';
+
+          // Highlight last move
+          if (lastMoveSquares && (lastMoveSquares.from === square || lastMoveSquares.to === square)) {
+            bgClass = isLight ? 'bg-emerald-200/90' : 'bg-emerald-700/80';
+          }
+
+          // Highlight selected square or hint square
+          if (selectedSquare === square) {
+            bgClass = 'bg-amber-300/90';
+          } else if (hintSquare === square) {
+            bgClass = 'bg-amber-400 animate-pulse';
+          }
+
+          sqDiv.className = `relative flex items-center justify-center cursor-pointer ${bgClass} transition-colors duration-100`;
+
+          // Coordinate labels on edges
+          if (fIdx === 0) {
+            const rankLabel = document.createElement('span');
+            rankLabel.textContent = rank;
+            rankLabel.className = `absolute top-0.5 left-1 text-[9px] font-bold leading-none pointer-events-none ${
+              isLight ? 'text-slate-600' : 'text-slate-300'
+            }`;
+            sqDiv.appendChild(rankLabel);
+          }
+          if (rIdx === 7) {
+            const fileLabel = document.createElement('span');
+            fileLabel.textContent = file;
+            fileLabel.className = `absolute bottom-0.5 right-1 text-[9px] font-bold leading-none pointer-events-none ${
+              isLight ? 'text-slate-600' : 'text-slate-300'
+            }`;
+            sqDiv.appendChild(fileLabel);
+          }
+
+          // Piece SVG
+          const piece = game.get(square);
+          if (piece) {
+            const key = `${piece.color}${piece.type.toUpperCase()}`;
+            const pieceWrapper = document.createElement('div');
+            pieceWrapper.className = 'w-full h-full flex items-center justify-center pointer-events-none z-10';
+            pieceWrapper.innerHTML = PIECE_SVGS[key] || '';
+            sqDiv.appendChild(pieceWrapper);
+          }
+
+          // Legal target square indicator (dot or capture ring)
+          if (legalTargets.includes(square)) {
+            const indicator = document.createElement('div');
+            if (piece) {
+              indicator.className = 'absolute inset-1 rounded-full border-[4px] border-emerald-500/75 pointer-events-none z-20';
+            } else {
+              indicator.className = 'w-3.5 h-3.5 rounded-full bg-emerald-500/75 pointer-events-none z-20';
+            }
+            sqDiv.appendChild(indicator);
+          }
+
+          sqDiv.addEventListener('click', () => handleSquareTap(square));
+          grid.appendChild(sqDiv);
+        });
+      });
+
+      renderArrows();
+      updateMoveHistoryStrip();
+    }
+
+    function renderArrows() {
+      const svg = document.getElementById('arrowOverlay');
+      svg.innerHTML = '';
+
+      if (!activeArrows || activeArrows.length === 0) return;
+
+      const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+      defs.innerHTML = `
+        <marker id="arrowhead-emerald" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+          <polygon points="0 0, 4 2, 0 4" fill="#10b981" />
+        </marker>
+        <marker id="arrowhead-amber" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+          <polygon points="0 0, 4 2, 0 4" fill="#f59e0b" />
+        </marker>
+      `;
+      svg.appendChild(defs);
+
+      for (const arrow of activeArrows) {
+        const start = squareToSvgCoords(arrow.from);
+        const end = squareToSvgCoords(arrow.to);
+        if (!start || !end) continue;
+
+        // Shorten arrow tip slightly so it sits neatly on the destination piece
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) continue;
+
+        const shorten = 22;
+        const endX = end.x - (dx / len) * shorten;
+        const endY = end.y - (dy / len) * shorten;
+
+        const isAmber = arrow.color === 'amber';
+        const strokeColor = isAmber ? '#f59e0b' : '#10b981';
+        const markerId = isAmber ? 'url(#arrowhead-amber)' : 'url(#arrowhead-emerald)';
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', start.x);
+        line.setAttribute('y1', start.y);
+        line.setAttribute('x2', endX);
+        line.setAttribute('y2', endY);
+        line.setAttribute('stroke', strokeColor);
+        line.setAttribute('stroke-width', '16');
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('opacity', '0.86');
+        line.setAttribute('marker-end', markerId);
+        svg.appendChild(line);
+      }
+    }
+
+    function squareToSvgCoords(square) {
+      const file = square[0];
+      const rank = square[1];
+      let col = FILES.indexOf(file);
+      let row = RANKS.indexOf(rank);
+      if (col === -1 || row === -1) return null;
+
+      if (boardFlipped) {
+        col = 7 - col;
+        row = 7 - row;
+      }
+      return {
+        x: col * 100 + 50,
+        y: row * 100 + 50,
+      };
+    }
+
+    function updateMoveHistoryStrip() {
+      const strip = document.getElementById('moveHistoryStrip');
+      const fenBadge = document.getElementById('fenBadge');
+      const history = game.history();
+      fenBadge.textContent = `PLY ${history.length}`;
+
+      if (history.length === 0) {
+        strip.textContent = 'Starting Position';
+        return;
+      }
+
+      let formatted = [];
+      for (let i = 0; i < history.length; i++) {
+        if (i % 2 === 0) {
+          formatted.push(`${Math.floor(i / 2) + 1}.${history[i]}`);
+        } else {
+          formatted.push(history[i]);
+        }
+      }
+      strip.textContent = formatted.join(' ');
+      strip.scrollLeft = strip.scrollWidth;
+    }
+
+    function triggerBoardFlash(type) {
+      const flash = document.getElementById('boardFlash');
+      const wrapper = document.getElementById('boardWrapper');
+
+      if (type === 'success') {
+        flash.className = 'absolute inset-0 pointer-events-none bg-emerald-500/30 opacity-100 transition-opacity duration-200 z-10';
+        setTimeout(() => {
+          flash.classList.remove('opacity-100');
+          flash.classList.add('opacity-0');
+        }, 240);
+      } else if (type === 'error') {
+        flash.className = 'absolute inset-0 pointer-events-none bg-rose-500/35 opacity-100 transition-opacity duration-200 z-10';
+        wrapper.classList.add('animate-shake');
+        setTimeout(() => {
+          flash.classList.remove('opacity-100');
+          flash.classList.add('opacity-0');
+          wrapper.classList.remove('animate-shake');
+        }, 350);
+      }
+    }
+
+    // =========================================================================
+    // 6. TAP-TO-MOVE BOARD INTERACTION
+    // =========================================================================
+    function handleSquareTap(square) {
+      if (activeTab === 'quiz' && (!quizState.awaitingUser || quizState.completed)) {
+        return;
+      }
+
+      if (selectedSquare && legalTargets.includes(square)) {
+        const moveAttempt = executeUserMove(selectedSquare, square);
+        selectedSquare = null;
+        legalTargets = [];
+        if (moveAttempt) return;
+      }
+
+      const piece = game.get(square);
+      if (piece && piece.color === game.turn()) {
+        if (activeTab === 'quiz' && quizState.line) {
+          if (piece.color !== quizState.line.color) return;
+        }
+
+        selectedSquare = square;
+        const moves = game.moves({ square, verbose: true });
+        legalTargets = moves.map((m) => m.to);
+      } else {
+        selectedSquare = null;
+        legalTargets = [];
+      }
+
+      renderBoard();
+    }
+
+    function executeUserMove(from, to) {
+      const moveObj = game.move({ from, to, promotion: 'q' });
+      if (!moveObj) return false;
+
+      if (activeTab === 'learn') {
+        lastMoveSquares = { from: moveObj.from, to: moveObj.to };
+        syncLearnAfterManualMove(moveObj.san);
+        return true;
+      }
+
+      if (activeTab === 'quiz') {
+        game.undo();
+        evaluateQuizMove(moveObj);
+        return true;
+      }
+
+      if (activeTab === 'build') {
+        lastMoveSquares = { from: moveObj.from, to: moveObj.to };
+        activeArrows = [];
+        buildRecordedSteps.push({ san: moveObj.san, note: '' });
+        renderBoard();
+        refreshBuildPanel();
+        return true;
+      }
+
+      lastMoveSquares = { from: moveObj.from, to: moveObj.to };
+      renderBoard();
+      return true;
+    }
+
+    // =========================================================================
+    // 7. GROUPED DROPDOWN HELPERS & TAB 1: LEARN MODE
+    // =========================================================================
+    function populateGroupedLineOptions(selectEl, selectedValue) {
+      selectEl.innerHTML = '';
+
+      const whiteLines = repertoireLines.filter((l) => l.color === 'w');
+      const blackLines = repertoireLines.filter((l) => l.color === 'b');
+
+      if (whiteLines.length > 0) {
+        const grpW = document.createElement('optgroup');
+        grpW.label = '♔ White Repertoire';
+        whiteLines.forEach((line) => {
+          const opt = document.createElement('option');
+          opt.value = line.id;
+          opt.textContent = `${line.name} (${line.steps.length} plies)`;
+          grpW.appendChild(opt);
+        });
+        selectEl.appendChild(grpW);
+      }
+
+      if (blackLines.length > 0) {
+        const grpB = document.createElement('optgroup');
+        grpB.label = '♚ Black Repertoire';
+        blackLines.forEach((line) => {
+          const opt = document.createElement('option');
+          opt.value = line.id;
+          opt.textContent = `${line.name} (${line.steps.length} plies)`;
+          grpB.appendChild(opt);
+        });
+        selectEl.appendChild(grpB);
+      }
+
+      if (selectedValue) {
+        selectEl.value = selectedValue;
+      }
+    }
+
+    function getActiveLearnLine() {
+      return repertoireLines.find((l) => l.id === learnLineId) || repertoireLines[0] || null;
+    }
+
+    function initLearnMode() {
+      const select = document.getElementById('learnLineSelect');
+      if (repertoireLines.length === 0) {
+        select.innerHTML = '<option value="">No lines saved — create one in Build!</option>';
+        game.reset();
+        lastMoveSquares = null;
+        activeArrows = [];
+        renderBoard();
+        updateLearnUI();
+        return;
+      }
+
+      if (!repertoireLines.some((l) => l.id === learnLineId)) {
+        learnLineId = repertoireLines[0].id;
+      }
+
+      populateGroupedLineOptions(select, learnLineId);
+      const currentLine = getActiveLearnLine();
+      if (currentLine) {
+        boardFlipped = currentLine.color === 'b';
+      }
+      goToLearnPly(0);
+    }
+
+    function goToLearnPly(targetPly) {
+      const currentLine = getActiveLearnLine();
+      game.reset();
+      selectedSquare = null;
+      legalTargets = [];
+      lastMoveSquares = null;
+      hintSquare = null;
+
+      if (!currentLine) {
+        learnPly = 0;
+        activeArrows = [];
+        renderBoard();
+        updateLearnUI();
+        return;
+      }
+
+      const clampedPly = Math.max(0, Math.min(targetPly, currentLine.steps.length));
+      learnPly = clampedPly;
+
+      for (let i = 0; i < learnPly; i++) {
+        const m = game.move(currentLine.steps[i].san);
+        if (m && i === learnPly - 1) {
+          lastMoveSquares = { from: m.from, to: m.to };
+        }
+      }
+
+      updateLearnArrows();
+      renderBoard();
+      updateLearnUI();
+    }
+
+    function syncLearnAfterManualMove(playedSan) {
+      const currentLine = getActiveLearnLine();
+      if (currentLine && currentLine.steps[learnPly]?.san === playedSan) {
+        learnPly++;
+      }
+      updateLearnArrows();
+      renderBoard();
+      updateLearnUI();
+    }
+
+    function updateLearnArrows() {
+      const currentLine = getActiveLearnLine();
+      activeArrows = [];
+
+      if (currentLine && learnPly < currentLine.steps.length) {
+        const nextSan = currentLine.steps[learnPly].san;
+        const temp = new Chess(game.fen());
+        const moveObj = temp.move(nextSan);
+        if (moveObj) {
+          const isUserTurn = game.turn() === currentLine.color;
+          activeArrows.push({
+            from: moveObj.from,
+            to: moveObj.to,
+            color: isUserTurn ? 'emerald' : 'amber',
+          });
+        }
+      }
+    }
+
+    function updateLearnUI() {
+      const currentLine = getActiveLearnLine();
+      const total = currentLine ? currentLine.steps.length : 0;
+      document.getElementById('learnLineProgress').textContent = `Move ${learnPly} / ${total}`;
+
+      const colorBadge = document.getElementById('learnLineColorBadge');
+      const turnBadge = document.getElementById('learnTurnPrompt');
+      const noteEl = document.getElementById('learnNoteText');
+
+      if (!currentLine) {
+        colorBadge.textContent = '';
+        turnBadge.textContent = 'No Line';
+        noteEl.textContent = 'Add or import a line in the Build tab to start studying.';
+        return;
+      }
+
+      const colorName = currentLine.color === 'w' ? 'White' : 'Black';
+      colorBadge.textContent = `Playing as ${colorName}`;
+
+      const isUserTurn = game.turn() === currentLine.color;
+      turnBadge.textContent = isUserTurn ? `Your Turn (${colorName})` : 'Opponent Move';
+      turnBadge.className = isUserTurn
+        ? 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+        : 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300';
+
+      // Show note for the move just played, or upcoming move if at ply 0
+      const justPlayedStep = learnPly > 0 ? currentLine.steps[learnPly - 1] : null;
+      const upcomingStep = learnPly < total ? currentLine.steps[learnPly] : null;
+
+      if (justPlayedStep && justPlayedStep.note) {
+        noteEl.textContent = `${justPlayedStep.san}: ${justPlayedStep.note}`;
+      } else if (upcomingStep && upcomingStep.note) {
+        noteEl.textContent = `Next (${upcomingStep.san}): ${upcomingStep.note}`;
+      } else if (learnPly >= total && total > 0) {
+        noteEl.textContent = 'End of line! Tap "Drill This Line →" below to test your memory.';
+      } else {
+        noteEl.textContent = 'Tap Next > or move the piece highlighted by the arrow on the board.';
+      }
+    }
+
+    // =========================================================================
+    // 8. TAB 2: QUIZ MODE (RANDOM LINE, DUE QUEUE & CHOSEN LINE)
+    // =========================================================================
+    function updateSpacedRepetitionStats() {
+      const now = Date.now();
+      let totalUserSteps = 0;
+      let dueSteps = 0;
+      let masteredSteps = 0;
+
+      for (const line of repertoireLines) {
+        line.steps.forEach((step, idx) => {
+          const isWhiteMove = idx % 2 === 0;
+          const isUserMove = (line.color === 'w' && isWhiteMove) || (line.color === 'b' && !isWhiteMove);
+          if (isUserMove) {
+            totalUserSteps++;
+            if (!step.due || step.due <= now) dueSteps++;
+            if ((step.reps || 0) >= 2) masteredSteps++;
+          }
+        });
+      }
+
+      const masteryPct = totalUserSteps > 0 ? Math.round((masteredSteps / totalUserSteps) * 100) : 0;
+      document.getElementById('statDueCount').textContent = dueSteps;
+      document.getElementById('statStreak').textContent = quizStreak;
+      document.getElementById('statMastery').textContent = `${masteryPct}%`;
+
+      const navDot = document.getElementById('navDueDot');
+      if (dueSteps > 0) {
+        navDot.classList.remove('hidden');
+      } else {
+        navDot.classList.add('hidden');
+      }
+    }
+
+    function populateQuizDropdown() {
+      const select = document.getElementById('quizModeSelect');
+      select.innerHTML = '';
+
+      // Top Special Modes
+      const specialGrp = document.createElement('optgroup');
+      specialGrp.label = '⚡ Smart Drill Modes';
+
+      const optRandom = document.createElement('option');
+      optRandom.value = '__random__';
+      optRandom.textContent = '🎲 Random Line (Shuffle All)';
+      specialGrp.appendChild(optRandom);
+
+      const optDue = document.createElement('option');
+      optDue.value = '__due__';
+      optDue.textContent = '⏰ Due Moves (Spaced Repetition)';
+      specialGrp.appendChild(optDue);
+
+      select.appendChild(specialGrp);
+
+      // Individual Lines Grouped by White & Black
+      const whiteLines = repertoireLines.filter((l) => l.color === 'w');
+      const blackLines = repertoireLines.filter((l) => l.color === 'b');
+
+      if (whiteLines.length > 0) {
+        const grpW = document.createElement('optgroup');
+        grpW.label = '♔ White Lines';
+        whiteLines.forEach((line) => {
+          const opt = document.createElement('option');
+          opt.value = line.id;
+          opt.textContent = line.name;
+          grpW.appendChild(opt);
+        });
+        select.appendChild(grpW);
+      }
+
+      if (blackLines.length > 0) {
+        const grpB = document.createElement('optgroup');
+        grpB.label = '♚ Black Lines';
+        blackLines.forEach((line) => {
+          const opt = document.createElement('option');
+          opt.value = line.id;
+          opt.textContent = line.name;
+          grpB.appendChild(opt);
+        });
+        select.appendChild(grpB);
+      }
+
+      if (quizMode === 'random') {
+        select.value = '__random__';
+      } else if (quizMode === 'due') {
+        select.value = '__due__';
+      } else if (repertoireLines.some((l) => l.id === quizChosenLineId)) {
+        select.value = quizChosenLineId;
+      } else {
+        select.value = '__random__';
+      }
+    }
+
+    function syncQuizModePillsUI() {
+      const pills = {
+        random: document.getElementById('pillQuizRandom'),
+        due: document.getElementById('pillQuizDue'),
+        chosen: document.getElementById('pillQuizChosen'),
+      };
+
+      Object.entries(pills).forEach(([modeKey, btn]) => {
+        if (modeKey === quizMode) {
+          btn.className = 'py-2 px-1.5 rounded-lg text-xs font-bold transition bg-emerald-500 text-slate-950 shadow-sm';
+        } else {
+          btn.className = 'py-2 px-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white';
+        }
+      });
+
+      const nextBtn = document.getElementById('btnQuizNextLine');
+      if (quizMode === 'random') {
+        nextBtn.textContent = 'Next Random 🎲';
+      } else if (quizMode === 'due') {
+        nextBtn.textContent = 'Next Due →';
+      } else {
+        nextBtn.textContent = 'Restart Line ↻';
+      }
+    }
+
+    function setQuizMode(mode, specificLineId = null) {
+      quizMode = mode;
+      if (specificLineId) {
+        quizChosenLineId = specificLineId;
+      }
+      syncQuizModePillsUI();
+      populateQuizDropdown();
+      startNewQuizDrill();
+    }
+
+    function pickLineForQuiz() {
+      if (repertoireLines.length === 0) return null;
+
+      if (quizMode === 'chosen') {
+        return repertoireLines.find((l) => l.id === quizChosenLineId) || repertoireLines[0];
+      }
+
+      if (quizMode === 'due') {
+        const now = Date.now();
+        const dueLines = repertoireLines.filter((line) =>
+          line.steps.some((step, idx) => {
+            const isWhiteMove = idx % 2 === 0;
+            const isUserMove = (line.color === 'w' && isWhiteMove) || (line.color === 'b' && !isWhiteMove);
+            return isUserMove && (!step.due || step.due <= now);
+          })
+        );
+        const pool = dueLines.length > 0 ? dueLines : repertoireLines;
+        return pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      // Default: 'random' mode — avoid repeating the exact same line back-to-back
+      let candidates = repertoireLines;
+      if (repertoireLines.length > 1 && lastRandomLineId) {
+        candidates = repertoireLines.filter((l) => l.id !== lastRandomLineId);
+      }
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      lastRandomLineId = chosen.id;
+      return chosen;
+    }
+
+    function startNewQuizDrill(forceSameLine = false) {
+      if (quizState.autoMoveTimer) {
+        clearTimeout(quizState.autoMoveTimer);
+        quizState.autoMoveTimer = null;
+      }
+
+      updateSpacedRepetitionStats();
+      syncQuizModePillsUI();
+
+      const targetLine = forceSameLine && quizState.line ? quizState.line : pickLineForQuiz();
+
+      if (!targetLine) {
+        game.reset();
+        activeArrows = [];
+        lastMoveSquares = null;
+        renderBoard();
+        document.getElementById('quizLineTitle').textContent = 'No Repertoire Lines';
+        document.getElementById('quizStatusText').textContent = 'Create a line in Build first.';
+        return;
+      }
+
+      // Automatically orient the board to match the line's color
+      boardFlipped = targetLine.color === 'b';
+
+      quizState = {
+        line: targetLine,
+        currentPly: 0,
+        mistakes: 0,
+        awaitingUser: false,
+        completed: false,
+        autoMoveTimer: null,
+      };
+
+      game.reset();
+      selectedSquare = null;
+      legalTargets = [];
+      lastMoveSquares = null;
+      hintSquare = null;
+      activeArrows = [];
+
+      const colorBadge = document.getElementById('quizColorBadge');
+      colorBadge.textContent = targetLine.color === 'w' ? 'White' : 'Black';
+      colorBadge.className =
+        targetLine.color === 'w'
+          ? 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-900 uppercase shrink-0'
+          : 'text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 uppercase shrink-0';
+
+      document.getElementById('quizLineTitle').textContent = targetLine.name;
+      document.getElementById('quizMistakesBadge').textContent = 'Mistakes: 0';
+      document.getElementById('quizFeedbackBox').classList.add('hidden');
+
+      renderBoard();
+      advanceQuizTurn();
+    }
+
+    function advanceQuizTurn() {
+      const line = quizState.line;
+      if (!line || quizState.currentPly >= line.steps.length) {
+        completeQuizDrill();
+        return;
+      }
+
+      const isUserTurn = game.turn() === line.color;
+
+      if (isUserTurn) {
+        quizState.awaitingUser = true;
+        const sideLabel = line.color === 'w' ? 'White' : 'Black';
+        document.getElementById('quizStatusText').textContent = `Your turn (${sideLabel}) — play the next move!`;
+      } else {
+        quizState.awaitingUser = false;
+        document.getElementById('quizStatusText').textContent = 'Opponent playing...';
+
+        const oppStep = line.steps[quizState.currentPly];
+        quizState.autoMoveTimer = setTimeout(() => {
+          const m = game.move(oppStep.san);
+          if (m) {
+            lastMoveSquares = { from: m.from, to: m.to };
+            quizState.currentPly++;
+            renderBoard();
+            advanceQuizTurn();
+          } else {
+            completeQuizDrill();
+          }
+        }, 350);
+      }
+    }
+
+    function updateStepSm2(step, wasCorrect) {
+      if (wasCorrect) {
+        step.reps = (step.reps || 0) + 1;
+        if (step.reps === 1) {
+          step.interval = 1;
+        } else if (step.reps === 2) {
+          step.interval = 6;
+        } else {
+          step.interval = Math.round((step.interval || 6) * (step.ease || 2.5));
+        }
+        step.ease = Math.max(1.3, (step.ease || 2.5) + 0.1);
+        step.due = Date.now() + step.interval * 24 * 60 * 60 * 1000;
+        quizStreak++;
+      } else {
+        step.reps = 0;
+        step.interval = 0;
+        step.ease = Math.max(1.3, (step.ease || 2.5) - 0.2);
+        step.due = Date.now();
+        quizStreak = 0;
+      }
+      saveRepertoireLines();
+      updateSpacedRepetitionStats();
+    }
+
+    function evaluateQuizMove(attemptedMoveObj) {
+      const line = quizState.line;
+      if (!line || quizState.currentPly >= line.steps.length) return;
+
+      const expectedStep = line.steps[quizState.currentPly];
+      const fb = document.getElementById('quizFeedbackBox');
+
+      if (attemptedMoveObj.san === expectedStep.san) {
+        hintSquare = null;
+        activeArrows = [];
+        game.move(attemptedMoveObj.san);
+        lastMoveSquares = { from: attemptedMoveObj.from, to: attemptedMoveObj.to };
+        quizState.currentPly++;
+        quizState.awaitingUser = false;
+
+        triggerBoardFlash('success');
+        updateStepSm2(expectedStep, true);
+
+        fb.className = 'text-xs p-2.5 rounded-lg border bg-emerald-500/15 border-emerald-500/40 text-emerald-200';
+        fb.textContent = expectedStep.note
+          ? `✓ ${attemptedMoveObj.san} — ${expectedStep.note}`
+          : `✓ Correct! ${attemptedMoveObj.san} matches your line.`;
+        fb.classList.remove('hidden');
+
+        renderBoard();
+        advanceQuizTurn();
+      } else {
+        quizState.mistakes++;
+        document.getElementById('quizMistakesBadge').textContent = `Mistakes: ${quizState.mistakes}`;
+        triggerBoardFlash('error');
+        updateStepSm2(expectedStep, false);
+
+        // Draw amber hint arrow on wrong attempt so user learns immediately
+        const temp = new Chess(game.fen());
+        const hintMove = temp.move(expectedStep.san);
+        if (hintMove) {
+          activeArrows = [{ from: hintMove.from, to: hintMove.to, color: 'amber' }];
+        }
+
+        fb.className = 'text-xs p-2.5 rounded-lg border bg-rose-500/15 border-rose-500/40 text-rose-200';
+        fb.textContent = `✕ ${attemptedMoveObj.san} is off-book here. Follow the amber arrow to continue.`;
+        fb.classList.remove('hidden');
+
+        renderBoard();
+      }
+    }
+
+    function triggerQuizHint() {
+      if (!quizState.awaitingUser || quizState.completed || !quizState.line) return;
+      const expectedStep = quizState.line.steps[quizState.currentPly];
+      if (!expectedStep) return;
+
+      const temp = new Chess(game.fen());
+      const moveObj = temp.move(expectedStep.san);
+      if (moveObj) {
+        hintSquare = moveObj.from;
+        activeArrows = [{ from: moveObj.from, to: moveObj.to, color: 'amber' }];
+        renderBoard();
+        showToast(`Hint: Move ${moveObj.from.toUpperCase()} → ${moveObj.to.toUpperCase()}`, 'amber');
+      }
+    }
+
+    function completeQuizDrill() {
+      quizState.awaitingUser = false;
+      quizState.completed = true;
+      document.getElementById('quizStatusText').textContent =
+        quizMode === 'random'
+          ? 'Line complete! Tap Next Random 🎲 for another line.'
+          : 'Line complete! Tap Next or Retry to keep drilling.';
+
+      const fb = document.getElementById('quizFeedbackBox');
+      fb.className = 'text-xs p-2.5 rounded-lg border bg-sky-500/15 border-sky-500/40 text-sky-200';
+      fb.textContent =
+        quizState.mistakes === 0
+          ? '★ Clean sweep! Every move answered without mistakes.'
+          : `Completed with ${quizState.mistakes} mistake(s). Missed moves are queued sooner.`;
+      fb.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 9. TAB 3: CUSTOM LINE BUILDER & OPENINGTREE PGN IMPORT
+    // =========================================================================
+    function refreshBuildPanel() {
+      const seqEl = document.getElementById('buildRecordedSequence');
+      const countEl = document.getElementById('buildStepCount');
+      const noteLabel = document.getElementById('buildNoteMoveLabel');
+      const noteInput = document.getElementById('buildStepNoteInput');
+
+      countEl.textContent = `${buildRecordedSteps.length} moves`;
+
+      if (buildRecordedSteps.length === 0) {
+        seqEl.textContent = 'Play moves on the chessboard above to record...';
+        noteLabel.textContent = 'Latest Move';
+        noteInput.value = '';
+        noteInput.disabled = true;
+      } else {
+        let formatted = [];
+        buildRecordedSteps.forEach((step, idx) => {
+          const noteTag = step.note ? '*' : '';
+          if (idx % 2 === 0) {
+            formatted.push(`${Math.floor(idx / 2) + 1}.${step.san}${noteTag}`);
+          } else {
+            formatted.push(`${step.san}${noteTag}`);
+          }
+        });
+        seqEl.textContent = formatted.join(' ');
+
+        const lastStep = buildRecordedSteps[buildRecordedSteps.length - 1];
+        noteLabel.textContent = lastStep.san;
+        noteInput.disabled = false;
+        noteInput.value = lastStep.note || '';
+      }
+
+      renderSavedLinesList();
+    }
+
+    function renderSavedLinesList() {
+      const listEl = document.getElementById('buildSavedLinesList');
+      const badgeEl = document.getElementById('buildTotalLinesBadge');
+      badgeEl.textContent = `${repertoireLines.length} lines`;
+      listEl.innerHTML = '';
+
+      if (repertoireLines.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-500 italic">No lines saved yet.</p>';
+        return;
+      }
+
+      repertoireLines.forEach((line) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2';
+
+        const colorTag =
+          line.color === 'w'
+            ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-900 text-[10px] font-bold">W</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold">B</span>';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            ${colorTag}
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-200 truncate">${line.name}</div>
+              <div class="text-[10px] font-mono text-slate-500">${line.steps.length} moves</div>
+            </div>
+          </div>
+          <button class="shrink-0 text-rose-400 hover:text-rose-300 text-xs font-semibold px-2 py-1 rounded hover:bg-rose-500/10 transition">
+            Delete
+          </button>
+        `;
+
+        row.querySelector('button').addEventListener('click', () => {
+          repertoireLines = repertoireLines.filter((l) => l.id !== line.id);
+          saveRepertoireLines();
+          updateSpacedRepetitionStats();
+          refreshBuildPanel();
+          showToast(`Deleted "${line.name}"`, 'slate');
+        });
+
+        listEl.appendChild(row);
+      });
+    }
+
+    function handleSaveCustomLine() {
+      const nameInput = document.getElementById('buildLineName');
+      const colorSelect = document.getElementById('buildLineColor');
+      const lineName = nameInput.value.trim();
+      const lineColor = colorSelect.value;
+
+      if (buildRecordedSteps.length === 0) {
+        showToast('Play at least one move on the board first!', 'amber');
+        return;
+      }
+
+      const finalName =
+        lineName ||
+        `${lineColor === 'w' ? 'White' : 'Black'} Line (${buildRecordedSteps
+          .slice(0, 4)
+          .map((s) => s.san)
+          .join(' ')})`;
+
+      const now = Date.now();
+      const newLine = {
+        id: `custom-${now}`,
+        name: finalName,
+        color: lineColor,
+        steps: buildRecordedSteps.map((s) => ({
+          san: s.san,
+          note: s.note || '',
+          due: now,
+          interval: 0,
+          ease: 2.5,
+          reps: 0,
+        })),
+      };
+
+      repertoireLines.unshift(newLine);
+      saveRepertoireLines();
+      updateSpacedRepetitionStats();
+
+      // Reset builder state
+      nameInput.value = '';
+      buildRecordedSteps = [];
+      game.reset();
+      lastMoveSquares = null;
+      selectedSquare = null;
+      legalTargets = [];
+
+      renderBoard();
+      refreshBuildPanel();
+      showToast(`Saved "${finalName}" to repertoire!`, 'emerald');
+    }
+
+    function importRawPgn(rawText) {
+      const cleaned = rawText.trim();
+      if (!cleaned) {
+        showToast('Paste PGN text first.', 'amber');
+        return;
+      }
+
+      const targetColor = document.getElementById('pgnTargetColor').value;
+      const namePrefix = document.getElementById('pgnCustomName').value.trim();
+
+      const rawGames = cleaned
+        .split(/(?=\[Event\s+")/g)
+        .map((g) => g.trim())
+        .filter(Boolean);
+
+      let importedCount = 0;
+      const now = Date.now();
+
+      rawGames.forEach((pgnBlock, idx) => {
+        const parser = new Chess();
+        try {
+          parser.loadPgn(pgnBlock);
+        } catch (_) {
+          return;
+        }
+
+        const history = parser.history();
+        if (history.length === 0) return;
+
+        const headers = parser.header();
+        const headerOpening = headers.Opening || headers.White || '';
+        const slicedMoves = history.slice(0, 18);
+
+        const lineTitle = namePrefix
+          ? rawGames.length > 1
+            ? `${namePrefix} #${idx + 1}`
+            : namePrefix
+          : headerOpening
+          ? `${headerOpening} (${slicedMoves.slice(0, 4).join(' ')})`
+          : `Imported Line #${idx + 1} (${slicedMoves.slice(0, 4).join(' ')})`;
+
+        repertoireLines.unshift({
+          id: `pgn-${now}-${idx}`,
+          name: lineTitle,
+          color: targetColor,
+          steps: slicedMoves.map((san) => ({
+            san,
+            note: '',
+            due: now,
+            interval: 0,
+            ease: 2.5,
+            reps: 0,
+          })),
+        });
+        importedCount++;
+      });
+
+      if (importedCount === 0) {
+        showToast('Could not parse valid moves from that PGN.', 'rose');
+        return;
+      }
+
+      saveRepertoireLines();
+      updateSpacedRepetitionStats();
+      refreshBuildPanel();
+      document.getElementById('pgnImportInput').value = '';
+      showToast(`Imported ${importedCount} line(s) into repertoire!`, 'emerald');
+    }
+
+    // =========================================================================
+    // 10. TAB 4: REAL-WORLD GAP FINDER (USES SAVED PROFILE AUTOMATICALLY)
+    // =========================================================================
+    function loadCachedGaps() {
+      try {
+        const raw = localStorage.getItem(GAPS_CACHE_KEY);
+        if (!raw) return;
+        const cached = JSON.parse(raw);
+        if (cached && cached.username === userProfile.username && Array.isArray(cached.gaps)) {
+          document.getElementById('gamesLastSyncText').textContent = `Cached (${cached.analyzedCount} games)`;
+          renderGapCards(cached.gaps, cached.analyzedCount);
+        }
+      } catch (_) {}
+    }
+
+    async function syncAndFindGaps() {
+      const username = userProfile.username.trim();
+      const platform = userProfile.platform;
+      const container = document.getElementById('gapsContainer');
+      const spinner = document.getElementById('syncSpinner');
+
+      if (!username) {
+        openProfileModal();
+        showToast('Set your Chess.com or Lichess username first!', 'amber');
+        return;
+      }
+
+      spinner.classList.remove('hidden');
+      container.innerHTML = `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 text-center text-xs text-slate-300">
+          Syncing recent games for <strong>@${username}</strong>...
+        </div>
+      `;
+
+      try {
+        let gamesWithColors = []; // { pgn, userColor: 'w' | 'b' }
+
+        if (platform === 'chesscom') {
+          const archRes = await fetch(
+            `https://api.chess.com/pub/player/${encodeURIComponent(username.toLowerCase())}/games/archives`
+          );
+          if (!archRes.ok) throw new Error('Chess.com user not found or API unavailable.');
+          const archData = await archRes.json();
+          const archives = archData.archives || [];
+          const recentArchives = archives.slice(-2).reverse();
+
+          for (const url of recentArchives) {
+            const monthRes = await fetch(url);
+            if (!monthRes.ok) continue;
+            const monthData = await monthRes.json();
+            const games = monthData.games || [];
+
+            for (const g of games) {
+              if (!g.pgn) continue;
+              const isW = g.white?.username?.toLowerCase() === username.toLowerCase();
+              const isB = g.black?.username?.toLowerCase() === username.toLowerCase();
+              if (isW) gamesWithColors.push({ pgn: g.pgn, userColor: 'w' });
+              else if (isB) gamesWithColors.push({ pgn: g.pgn, userColor: 'b' });
+            }
+            if (gamesWithColors.length >= 150) break;
+          }
+        } else {
+          // Lichess PGN stream
+          const lichessUrl = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=150`;
+          const res = await fetch(lichessUrl);
+          if (!res.ok) throw new Error('Lichess user not found or API unavailable.');
+          const pgnText = await res.text();
+          const rawGames = pgnText
+            .split(/(?=\[Event\s+")/g)
+            .map((g) => g.trim())
+            .filter(Boolean);
+
+          for (const pgn of rawGames) {
+            const whiteMatch = pgn.match(/\[White\s+"([^"]+)"\]/i);
+            const blackMatch = pgn.match(/\[Black\s+"([^"]+)"\]/i);
+            const isW = whiteMatch && whiteMatch[1].toLowerCase() === username.toLowerCase();
+            const isB = blackMatch && blackMatch[1].toLowerCase() === username.toLowerCase();
+            if (isW) gamesWithColors.push({ pgn, userColor: 'w' });
+            else if (isB) gamesWithColors.push({ pgn, userColor: 'b' });
+          }
+        }
+
+        analyzeAllOpeningGaps(gamesWithColors, username);
+      } catch (err) {
+        container.innerHTML = `
+          <div class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-4 text-center text-xs text-rose-300">
+            ${err.message || 'Failed to fetch games. Check your saved handle and try again.'}
+          </div>
+        `;
+      } finally {
+        spinner.classList.add('hidden');
+      }
+    }
+
+    function analyzeAllOpeningGaps(gamesWithColors, username) {
+      if (gamesWithColors.length === 0) {
+        document.getElementById('gapsContainer').innerHTML = `
+          <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 text-center text-xs text-slate-400">
+            No recent games found for <strong>@${username}</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      // Build lookup sets of FEN positions where user already has a prepared move in repertoireLines
+      const coveredFens = { w: new Set(), b: new Set() };
+      for (const line of repertoireLines) {
+        const temp = new Chess();
+        line.steps.forEach((step, idx) => {
+          const isUserTurn = (temp.turn() === 'w' && line.color === 'w') || (temp.turn() === 'b' && line.color === 'b');
+          if (isUserTurn) {
+            coveredFens[line.color].add(normalizeFen(temp.fen()));
+          }
+          temp.move(step.san);
+        });
+      }
+
+      const gapMap = new Map();
+      let analyzedCount = 0;
+
+      for (const item of gamesWithColors.slice(0, 150)) {
+        const parser = new Chess();
+        try {
+          parser.loadPgn(item.pgn);
+        } catch (_) {
+          continue;
+        }
+
+        const history = parser.history();
+        if (history.length < 2) continue;
+        analyzedCount++;
+
+        const replay = new Chess();
+        const maxPlies = Math.min(history.length, 12);
+        const pathMoves = [];
+
+        for (let i = 0; i < maxPlies; i++) {
+          const turnIsUser = replay.turn() === item.userColor;
+          const moveObj = replay.move(history[i]);
+          if (!moveObj) break;
+          pathMoves.push(moveObj.san);
+
+          // After opponent moves, check if user has any prepared line covering the resulting FEN
+          if (!turnIsUser) {
+            const resultingFen = normalizeFen(replay.fen());
+            if (!coveredFens[item.userColor].has(resultingFen)) {
+              const gapKey = `${item.userColor}::${resultingFen}::${moveObj.san}`;
+              if (!gapMap.has(gapKey)) {
+                gapMap.set(gapKey, {
+                  userColor: item.userColor,
+                  oppMove: moveObj.san,
+                  movesPath: [...pathMoves],
+                  count: 0,
+                });
+              }
+              gapMap.get(gapKey).count++;
+            }
+          }
+        }
+      }
+
+      const sortedGaps = Array.from(gapMap.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 16);
+
+      document.getElementById('gamesLastSyncText').textContent = `Synced ${analyzedCount} games just now`;
+
+      try {
+        localStorage.setItem(
+          GAPS_CACHE_KEY,
+          JSON.stringify({ username, analyzedCount, gaps: sortedGaps })
+        );
+      } catch (_) {}
+
+      renderGapCards(sortedGaps, analyzedCount);
+    }
+
+    function renderGapCards(gaps, analyzedCount) {
+      const container = document.getElementById('gapsContainer');
+      container.innerHTML = `
+        <div class="flex items-center justify-between px-1 text-[11px] text-slate-400">
+          <span>Scanned <strong>${analyzedCount}</strong> recent games</span>
+          <span>Top ${gaps.length} Unprepared Spots</span>
+        </div>
+      `;
+
+      if (gaps.length === 0) {
+        const okCard = document.createElement('div');
+        okCard.className = 'bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 text-center text-xs text-emerald-300';
+        okCard.textContent = 'Every opening position reached in these games is covered by your repertoire!';
+        container.appendChild(okCard);
+        return;
+      }
+
+      gaps.forEach((gap) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/95 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2.5';
+
+        const colorBadge =
+          gap.userColor === 'w'
+            ? '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-900 text-[10px] font-bold">W</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 text-[10px] font-bold">B</span>';
+
+        const lineText = formatMovesPreview(gap.movesPath, 12);
+        card.innerHTML = `
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 mb-1">
+              ${colorBadge}
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold font-mono">
+                Faced ${gap.count}×
+              </span>
+              <span class="text-[11px] text-slate-400 truncate">after <strong class="text-slate-200 font-mono">${gap.oppMove}</strong></span>
+            </div>
+            <p class="text-xs font-mono text-slate-200 truncate">${lineText}</p>
+          </div>
+          <button class="shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-slate-950 font-bold text-xs transition">
+            Build Reply
+          </button>
+        `;
+
+        card.querySelector('button').addEventListener('click', () => {
+          loadGapIntoBuilder(gap);
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function loadGapIntoBuilder(gap) {
+      switchTab('build');
+      game.reset();
+      lastMoveSquares = null;
+      selectedSquare = null;
+      legalTargets = [];
+      activeArrows = [];
+      buildRecordedSteps = [];
+
+      document.getElementById('buildLineColor').value = gap.userColor;
+      document.getElementById('buildLineName').value = `Vs ${gap.oppMove} (${formatMovesPreview(gap.movesPath, 4)})`;
+      boardFlipped = gap.userColor === 'b';
+
+      for (let i = 0; i < gap.movesPath.length; i++) {
+        const m = game.move(gap.movesPath[i]);
+        if (m) {
+          buildRecordedSteps.push({ san: m.san, note: '' });
+          if (i === gap.movesPath.length - 1) {
+            lastMoveSquares = { from: m.from, to: m.to };
+          }
+        }
+      }
+
+      renderBoard();
+      refreshBuildPanel();
+      showToast('Position loaded — play your reply on the board and save!', 'emerald');
+    }
+
+    // =========================================================================
+    // 11. NAVIGATION & UTILITIES
+    // =========================================================================
+    function switchTab(tabName) {
+      activeTab = tabName;
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isTarget = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-emerald-400', isTarget);
+        btn.classList.toggle('text-slate-400', !isTarget);
+      });
+
+      ['learn', 'quiz', 'build', 'games'].forEach((panel) => {
+        const el = document.getElementById(`panel-${panel}`);
+        el.classList.toggle('hidden', panel !== tabName);
+      });
+
+      const subtitles = {
+        learn: 'Study Named Opening Lines',
+        quiz: 'Random & Spaced Repetition Drills',
+        build: 'Record Custom Lines & Import PGN',
+        games: 'Sync Your Games & Spot Gaps',
+      };
+      document.getElementById('headerSubtitle').textContent = subtitles[tabName];
+
+      selectedSquare = null;
+      legalTargets = [];
+      hintSquare = null;
+
+      if (tabName === 'learn') {
+        initLearnMode();
+      } else if (tabName === 'quiz') {
+        populateQuizDropdown();
+        startNewQuizDrill();
+      } else if (tabName === 'build') {
+        activeArrows = [];
+        renderBoard();
+        refreshBuildPanel();
+      } else if (tabName === 'games') {
+        activeArrows = [];
+        renderBoard();
+        loadCachedGaps();
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(message, tone = 'emerald') {
+      const banner = document.getElementById('toastBanner');
+      const styles = {
+        emerald: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        amber: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+        rose: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        slate: 'bg-slate-900/95 border-slate-700 text-slate-200',
+      };
+      banner.className = `fixed top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl text-xs font-medium shadow-xl border backdrop-blur-md transition-all max-w-[90vw] text-center ${
+        styles[tone] || styles.slate
+      }`;
+      banner.textContent = message;
+      banner.classList.remove('hidden');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2600);
+    }
+
+    function copyBackupJson() {
+      const jsonStr = JSON.stringify({ profile: userProfile, lines: repertoireLines }, null, 2);
+      const tempArea = document.createElement('textarea');
+      tempArea.value = jsonStr;
+      document.body.appendChild(tempArea);
+      tempArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Repertoire JSON copied to clipboard!', 'emerald');
+      } catch (err) {
+        showToast('Unable to copy JSON.', 'rose');
+      }
+      document.body.removeChild(tempArea);
+    }
+
+    // =========================================================================
+    // 12. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Profile Modal Controls
+    document.getElementById('btnOpenProfile').addEventListener('click', openProfileModal);
+    document.getElementById('btnEditProfileFromGames').addEventListener('click', openProfileModal);
+    document.getElementById('btnCloseProfile').addEventListener('click', closeProfileModal);
+    document.getElementById('btnCancelProfile').addEventListener('click', closeProfileModal);
+    document.getElementById('btnSaveProfile').addEventListener('click', handleSaveProfile);
+    document.getElementById('modalUsername').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleSaveProfile();
+    });
+
+    document.getElementById('btnFlipBoard').addEventListener('click', () => {
+      boardFlipped = !boardFlipped;
+      renderBoard();
+    });
+
+    // Learn Mode Controls
+    document.getElementById('learnLineSelect').addEventListener('change', (e) => {
+      learnLineId = e.target.value;
+      const chosen = getActiveLearnLine();
+      if (chosen) {
+        boardFlipped = chosen.color === 'b';
+      }
+      goToLearnPly(0);
+    });
+    document.getElementById('btnLearnStart').addEventListener('click', () => goToLearnPly(0));
+    document.getElementById('btnLearnPrev').addEventListener('click', () => goToLearnPly(learnPly - 1));
+    document.getElementById('btnLearnNext').addEventListener('click', () => goToLearnPly(learnPly + 1));
+    document.getElementById('btnLearnEnd').addEventListener('click', () => {
+      const currentLine = getActiveLearnLine();
+      goToLearnPly(currentLine ? currentLine.steps.length : 0);
+    });
+    document.getElementById('btnQuizThisLine').addEventListener('click', () => {
+      const currentLine = getActiveLearnLine();
+      if (!currentLine) return;
+      quizMode = 'chosen';
+      quizChosenLineId = currentLine.id;
+      switchTab('quiz');
+    });
+
+    // Quiz Mode Pills & Dropdown Controls
+    document.getElementById('pillQuizRandom').addEventListener('click', () => setQuizMode('random'));
+    document.getElementById('pillQuizDue').addEventListener('click', () => setQuizMode('due'));
+    document.getElementById('pillQuizChosen').addEventListener('click', () => {
+      const fallbackId = quizChosenLineId || repertoireLines[0]?.id || '';
+      setQuizMode('chosen', fallbackId);
+    });
+
+    document.getElementById('quizModeSelect').addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === '__random__') {
+        setQuizMode('random');
+      } else if (val === '__due__') {
+        setQuizMode('due');
+      } else {
+        setQuizMode('chosen', val);
+      }
+    });
+
+    document.getElementById('btnQuizHint').addEventListener('click', triggerQuizHint);
+    document.getElementById('btnQuizRetry').addEventListener('click', () => startNewQuizDrill(true));
+    document.getElementById('btnQuizNextLine').addEventListener('click', () =>
+      startNewQuizDrill(quizMode === 'chosen')
+    );
+
+    // Build Mode Controls
+    document.getElementById('buildLineColor').addEventListener('change', (e) => {
+      boardFlipped = e.target.value === 'b';
+      renderBoard();
+    });
+
+    document.getElementById('buildStepNoteInput').addEventListener('input', (e) => {
+      if (buildRecordedSteps.length > 0) {
+        buildRecordedSteps[buildRecordedSteps.length - 1].note = e.target.value;
+      }
+    });
+
+    document.getElementById('btnBuildUndo').addEventListener('click', () => {
+      game.undo();
+      buildRecordedSteps.pop();
+      const hist = game.history({ verbose: true });
+      const last = hist[hist.length - 1];
+      lastMoveSquares = last ? { from: last.from, to: last.to } : null;
+      selectedSquare = null;
+      legalTargets = [];
+      renderBoard();
+      refreshBuildPanel();
+    });
+
+    document.getElementById('btnBuildReset').addEventListener('click', () => {
+      game.reset();
+      buildRecordedSteps = [];
+      lastMoveSquares = null;
+      selectedSquare = null;
+      legalTargets = [];
+      activeArrows = [];
+      renderBoard();
+      refreshBuildPanel();
+    });
+
+    document.getElementById('btnSaveCustomLine').addEventListener('click', handleSaveCustomLine);
+
+    document.getElementById('btnImportPgn').addEventListener('click', () => {
+      importRawPgn(document.getElementById('pgnImportInput').value);
+    });
+
+    document.getElementById('btnExportJson').addEventListener('click', copyBackupJson);
+
+    document.getElementById('btnResetStarter').addEventListener('click', () => {
+      repertoireLines = buildStarterLines();
+      saveRepertoireLines();
+      updateSpacedRepetitionStats();
+      switchTab(activeTab);
+      showToast('Starter lines restored!', 'emerald');
+    });
+
+    document.getElementById('btnClearAllData').addEventListener('click', () => {
+      repertoireLines = [];
+      saveRepertoireLines();
+      updateSpacedRepetitionStats();
+      switchTab(activeTab);
+      showToast('All lines cleared.', 'slate');
+    });
+
+    // My Games Sync Control
+    document.getElementById('btnSyncGames').addEventListener('click', syncAndFindGaps);
+
+    // Boot Application
+    updateProfileUI();
+    updateSpacedRepetitionStats();
+    initLearnMode();
+  </script>
+</body>
+</html>
